@@ -2,15 +2,15 @@
 
 ## 1. Context
 
-Unbounded history wastes tokens. Context management keeps the system instruction and the latest turns, then drops older messages.
+Unbounded history overflows the **context window**. Context management keeps the system instruction and the latest turns, then drops older messages. This lab is deterministic so the trim rule is visible without a model call. An agent would apply the same rule before every model request.
 
-This lab stores five messages, trims to the last three plus the system instruction, and prints the kept count.
+This lab stores a Northwind conversation, trims with three keep limits, and shows the overflow case.
 
 ## 2. Goal
 
 Create a .NET 10 console application named `AgentContextLab`.
 
-The application must print the original count and a trimmed count of `4`.
+The application must print the original count, trimmed counts for keep limits `3`, `1`, and `10`, and keep the system instruction in every result.
 
 ## 3. Prerequisites
 
@@ -21,7 +21,7 @@ The application must print the original count and a trimmed count of `4`.
 dotnet --version
 ```
 
-This lab is self-contained.
+This lab is self-contained. It does not call a chat model.
 
 ## 4. Step-by-Step Practice
 
@@ -47,21 +47,40 @@ List<ChatMessage> history =
     new ChatMessage(ChatRole.Assistant, "How can I help?"),
     new ChatMessage(ChatRole.User, "What is the total of ORD-1001?"),
     new ChatMessage(ChatRole.Assistant, "The total is 32.08."),
-    new ChatMessage(ChatRole.User, "Which warehouse packed it?")
+    new ChatMessage(ChatRole.User, "Which warehouse packed it?"),
+    new ChatMessage(ChatRole.Assistant, "WH-NORTH packed ORD-1001."),
+    new ChatMessage(ChatRole.User, "What is the SKU-TEA price?")
 ];
 
 Console.WriteLine($"OriginalCount: {history.Count}");
-List<ChatMessage> trimmed = TrimHistory(history, keepLatest: 3);
-Console.WriteLine($"TrimmedCount: {trimmed.Count}");
-foreach (ChatMessage message in trimmed)
+PrintTrim(history, keepLatest: 3);
+PrintTrim(history, keepLatest: 1);
+PrintTrim(history, keepLatest: 10);
+PrintTrim(
+[
+    new ChatMessage(ChatRole.System, "You are a Northwind order agent.")
+], keepLatest: 3);
+
+static void PrintTrim(List<ChatMessage> history, int keepLatest)
 {
-    Console.WriteLine($"{message.Role}: {message.Text}");
+    List<ChatMessage> trimmed = TrimHistory(history, keepLatest);
+    Console.WriteLine($"KeepLatest: {keepLatest}");
+    Console.WriteLine($"TrimmedCount: {trimmed.Count}");
+    foreach (ChatMessage message in trimmed)
+    {
+        Console.WriteLine($"{message.Role}: {message.Text}");
+    }
 }
 
 static List<ChatMessage> TrimHistory(List<ChatMessage> history, int keepLatest)
 {
-    ChatMessage system = history.First(message => message.Role == ChatRole.System);
-    IEnumerable<ChatMessage> latest = history.Where(message => message.Role != ChatRole.System).TakeLast(keepLatest);
+    ChatMessage? system = history.FirstOrDefault(message => message.Role == ChatRole.System);
+    List<ChatMessage> latest = history.Where(message => message.Role != ChatRole.System).TakeLast(keepLatest).ToList();
+    if (system is null)
+    {
+        return latest;
+    }
+
     return [system, .. latest];
 }
 ```
@@ -81,17 +100,39 @@ dotnet run
 ## 6. Expected Output
 
 ```text
-OriginalCount: 6
+OriginalCount: 8
+KeepLatest: 3
 TrimmedCount: 4
 system: You are a Northwind order agent.
+user: Which warehouse packed it?
+assistant: WH-NORTH packed ORD-1001.
+user: What is the SKU-TEA price?
+KeepLatest: 1
+TrimmedCount: 2
+system: You are a Northwind order agent.
+user: What is the SKU-TEA price?
+KeepLatest: 10
+TrimmedCount: 8
+system: You are a Northwind order agent.
+user: Hello
+assistant: How can I help?
 user: What is the total of ORD-1001?
 assistant: The total is 32.08.
 user: Which warehouse packed it?
+assistant: WH-NORTH packed ORD-1001.
+user: What is the SKU-TEA price?
+KeepLatest: 3
+TrimmedCount: 1
+system: You are a Northwind order agent.
 ```
+
+`KeepLatest: 3` is the overflow case: older turns are dropped. `KeepLatest: 10` does not overflow, so every message is kept. The system-only history stays at count `1`.
 
 ## 7. Verification
 
-1. Confirm the original count is `6`.
-2. Confirm the trimmed count is `4`.
-3. Confirm the system instruction is kept.
-4. Confirm the latest user question is kept.
+1. Confirm the original count is `8`.
+2. Confirm keep `3` prints trimmed count `4` and keeps the latest user question.
+3. Confirm keep `1` prints trimmed count `2`.
+4. Confirm keep `10` prints trimmed count `8`.
+5. Confirm the system-only history prints trimmed count `1`.
+6. Confirm the system instruction is kept in every trim.
