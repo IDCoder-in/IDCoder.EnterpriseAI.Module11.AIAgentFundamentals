@@ -1,82 +1,88 @@
 # Module 11 – AI Agent Fundamentals
 
-This module builds a Northwind warehouse and support agent. A chat completion answers one prompt. An agent keeps a **goal**, follows **instructions**, calls **tools**, stores **memory**, stays inside a **context window**, **plans** multi-step work, waits for **approval** before sensitive actions, and recovers from **errors**. The last lab compares a deterministic **workflow** with an autonomous **agent**.
+A chat model only writes text. An **agent** can also **do** something: it gets a goal, uses tools, looks at the results, and decides on the next step.
 
-The shared scenario is `ORD-1001` for Northwind Retail. The order total is `32.08`. `SKU-TEA` is `12.50`. `SKU-MUG` is `7.08`. The packing warehouse is `WH-NORTH`. Unknown orders are `ORD-9999` and `ORD-MISSING`.
+In this module, you build the parts of an agent yourself, one topic in each lab: the loop, the instructions, the tools, the memory, the plan, the approval and the error handling. When you know what happens inside, a framework (Module 12) is no longer magic.
 
-Labs look up live order facts from SQL Server when the agent needs business data. Chat uses Groq when `GROQ_API_KEY` is set, then OpenAI when `OPENAI_API_KEY` is set, otherwise Ollama `llama3.2:1b`. Each lab prints more than one goal or order and includes corner cases such as an empty goal, an unknown order, a denied approval, or a missing-order recovery.
+```text
+goal ─▶ model decides ─▶ tool runs in C# ─▶ result ─┐
+             ▲                                      │
+             └──────── again, until finished ◀──────┘
+```
+
+## How each lab works
+
+Each lab is an **independent lesson about one topic**. It is not a part of a larger project, and you do not need code from any other lab. You can start with the lab that interests you.
+
+Every lab follows the same path:
+
+1. **Context** explains the idea in simple words, with an everyday comparison.
+2. Each step starts with a **Concept** box. You read *what* and *why* before you write code.
+3. You add **one small file per idea** and run only this part, for example `dotnet run -- 2`.
+4. You compare: **without and with** the concept, or several inputs with the same code.
+5. **Read the output** explains what you see, including mistakes that models make.
+6. **Verification** has checks, small experiments (**Try it**) and the key takeaways.
+
+> **Your output will look different.** Models do not always write the same words. The printed outputs come from real runs with the local model named below. Compare the *pattern*, not each word. Labs or parts that do not call a model are marked, and there your output should match.
 
 ## Learning objectives
 
-- Explain agent architecture: goal, loop, tools, memory, context window, planning, approval, and errors.
-- Build a first AI agent loop in C#.
-- Give the agent instructions and connect it to functions and REST APIs.
-- Manage memory and trim history when the context window overflows.
-- Select and execute the correct tool, then plan multi-step work.
-- Require approval before sensitive actions.
-- Handle tool failures and recover from `ORD-MISSING`.
-- Choose a deterministic workflow or an autonomous agent for a business task.
+- Explain an agent, its loop and its parts in simple words.
+- Write clear instructions and goals, and test them.
+- Give an agent tools and REST APIs in a safe way.
+- Manage memory and a limited context.
+- Plan tasks with several steps.
+- Ask a person before a dangerous action, and handle errors.
+- Decide between a fixed workflow and an agent.
 
 ## Prerequisites
 
-- .NET AI application experience from Modules 06 and 07.
-- Understanding of function calling and conversation history.
-- Docker Desktop running.
+- C# with `async`/`await` and records.
+- You can call a model with `IChatClient` (Module 06).
+- Basic knowledge of tool calling (Module 07) helps, but Lab 04 explains it again.
 
-## Required software and technology
+## Setup
 
-- .NET 10 SDK
-- Git
-- Docker Desktop
-- SQL Server container `learnpath-sql` on `localhost,1433`
-- Ollama container `learnpath-ollama` with `llama3.2:1b`
-- A Groq API key, an OpenAI API key, or Ollama for chat
-- ASP.NET Core and `curl.exe` for Lab 05
+You need the **.NET 10 SDK** and a chat model. The labs choose a provider in this order:
 
-Start the local services before a lab that names them:
+| Provider | Setting | Chat model |
+|---|---|---|
+| Groq (hosted) | `GROQ_API_KEY` | `openai/gpt-oss-20b` |
+| OpenAI (hosted) | `OPENAI_API_KEY` | `gpt-4.1-mini` |
+| Ollama (local, free) | nothing | `qwen2.5:3b` |
 
-```powershell
-docker start learnpath-sql
-docker start learnpath-ollama
-```
-
-If a container does not exist yet:
+For the local way, install Docker Desktop and run this once:
 
 ```powershell
-docker run -d --name learnpath-sql -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=LearnPath!2026" -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
 docker run -d --name learnpath-ollama -p 11434:11434 ollama/ollama
-docker exec learnpath-ollama ollama pull llama3.2:1b
+docker exec learnpath-ollama ollama pull qwen2.5:3b        # chat
 ```
 
-SQL Server connection used by the labs:
+Later, `docker start learnpath-ollama` is enough.
 
-```text
-Server=localhost,1433;User Id=sa;Password=LearnPath!2026;TrustServerCertificate=True
-```
+> **Small models make mistakes.** `qwen2.5:3b` is free and runs on a normal computer, but it sometimes chooses a wrong tool or calculates wrongly. The labs show such mistakes on purpose and explain how your program protects itself. A larger model makes fewer mistakes, but never none.
 
-Wait until SQL Server accepts connections. The first start can take about 20 seconds. Set a chat key only when you have one:
+Never write a real API key in a source file. Use environment variables or user secrets.
 
-```powershell
-$env:GROQ_API_KEY = "<your-groq-key>"
-```
-
-Never store a real API key in source files.
+All example data is in memory. You do not need a database.
 
 ## Labs
 
-1. [Understanding AI Agents and Their Architecture](Labs/01-Understanding-AI-Agents-And-Architecture.md)
-2. [Building Your First AI Agent](Labs/02-Building-First-AI-Agent.md)
-3. [Implementing Agent Instructions and Goals](Labs/03-Implementing-Agent-Instructions-And-Goals.md)
-4. [Implementing Function Calling in an AI Agent](Labs/04-Implementing-Function-Calling-In-An-AI-Agent.md)
-5. [Connecting an AI Agent to REST APIs](Labs/05-Connecting-An-AI-Agent-To-REST-APIs.md)
-6. [Implementing Agent Memory](Labs/06-Implementing-Agent-Memory.md)
-7. [Implementing Agent Context Management](Labs/07-Implementing-Agent-Context-Management.md)
-8. [Implementing Tool Selection and Execution](Labs/08-Implementing-Tool-Selection-And-Execution.md)
-9. [Implementing Agent Planning and Task Execution](Labs/09-Implementing-Agent-Planning-And-Task-Execution.md)
-10. [Implementing Approval-Based Agent Actions](Labs/10-Implementing-Approval-Based-Agent-Actions.md)
-11. [Implementing Agent Error Handling](Labs/11-Implementing-Agent-Error-Handling.md)
-12. [Understanding Deterministic Workflows versus Autonomous Agents](Labs/12-Understanding-Deterministic-Workflows-Versus-Autonomous-Agents.md)
+| Lab | The question it answers | What you compare |
+|---|---|---|
+| 1. [Understanding AI Agents and Their Architecture](Labs/01-Understanding-AI-Agents-And-Architecture.md) | What makes a program an agent? | Chat, workflow and agent; with and without a tool |
+| 2. [Building Your First AI Agent](Labs/02-Building-First-AI-Agent.md) | How does the loop work inside? | One step and a loop; without and with a limit |
+| 3. [Implementing Agent Instructions and Goals](Labs/03-Implementing-Agent-Instructions-And-Goals.md) | How do I tell the agent what to do? | Vague and clear instructions; two versions with the same tests |
+| 4. [Implementing Function Calling in an AI Agent](Labs/04-Implementing-Function-Calling-In-An-AI-Agent.md) | How does an agent use C# functions? | Without and with tools; bare and helpful descriptions |
+| 5. [Connecting an AI Agent to REST APIs](Labs/05-Connecting-An-AI-Agent-To-REST-APIs.md) | How does an agent use a web API? | Raw and small results; good and bad answers of the API |
+| 6. [Implementing Agent Memory](Labs/06-Implementing-Agent-Memory.md) | How does an agent remember? | Without and with memory; short and long memory |
+| 7. [Implementing Agent Context Management](Labs/07-Implementing-Agent-Context-Management.md) | What if the conversation becomes too long? | Everything, a window and a summary |
+| 8. [Implementing Tool Selection and Execution](Labs/08-Implementing-Tool-Selection-And-Execution.md) | How does the agent choose the right tool? | Few and many tools; good and bad names |
+| 9. [Implementing Agent Planning and Task Execution](Labs/09-Implementing-Agent-Planning-And-Task-Execution.md) | How does an agent solve larger tasks? | Without and with a plan |
+| 10. [Implementing Approval-Based Agent Actions](Labs/10-Implementing-Approval-Based-Agent-Actions.md) | How does a person stay in control? | Yes and no; safe and dangerous actions |
+| 11. [Implementing Agent Error Handling](Labs/11-Implementing-Agent-Error-Handling.md) | What if a tool fails? | Raw and helpful errors; with and without a fallback |
+| 12. [Understanding Deterministic Workflows versus Autonomous Agents](Labs/12-Understanding-Deterministic-Workflows-Versus-Autonomous-Agents.md) | Do I need an agent at all? | The same task as a workflow, an agent and a hybrid |
 
 ## Recommended learning sequence
 
-Follow the labs in the order listed above. Build the agent loop before you add tools, memory, planning, and approval. Run each lab with the happy-path goal, then repeat the corner cases in the verification section: empty goals, unknown orders, memory follow-up turns, context trim overflow, the unused tool, denied and approved actions, `ORD-MISSING` recovery, and workflow versus agent on two tasks.
+Do Labs 01 to 04 first, in this order. They explain the loop and the tools. After that, you can choose freely. Read **Lab 10** before you give an agent any tool that changes something, and **Lab 12** before you start your own project. It may save you from building an agent that you do not need.
